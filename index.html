@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jeonju Weather Widget</title>
+    <!-- Importing a nice font to match the design -->
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Weather Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            width: 100%;
+            font-family: 'Montserrat', sans-serif;
+            overflow: hidden; /* Prevents scrollbars */
+            background-color: #e0e5ec; /* Fallback color */
+        }
+
+        /* The container for the background image */
+        .scene-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* YOUR IMAGE GOES HERE 
+           If you saved your image as something else, change 'jeonju-bg.png' below.
+        */
+        .background-image {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover; /* Ensures image covers screen cleanly */
+            z-index: 1;
+        }
+
+        /* The Floating Weather Widget Overlay */
+        .weather-overlay {
+            position: relative;
+            z-index: 10; /* Sits on top of the image */
+            text-align: center;
+            color: #333; /* Dark grey text */
+            background: rgba(255, 255, 255, 0.15); /* Very subtle glass effect */
+            backdrop-filter: blur(2px); /* Slight blur behind text for readability */
+            padding: 20px 40px;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.1);
+            margin-bottom: 700px; /* Pushes the text up to clear the buildings */
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            transition: all 0.5s ease;
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            margin: 0;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: #2c3e50;
+            text-shadow: 2px 2px 4px rgba(255,255,255,0.8);
+        }
+
+        .weather-icon {
+            font-size: 4rem;
+            margin: 15px 0;
+            color: #f39c12; /* Sun orange by default */
+            filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.1));
+        }
+
+        .date-display {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #555;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+
+        .temp-display {
+            font-size: 2.5rem;
+            font-weight: 400;
+            color: #2c3e50;
+        }
+
+        .loading {
+            font-size: 1rem;
+            opacity: 0.7;
+        }
+
+        /* Mobile adjustments */
+        @media (max-width: 768px) {
+            h1 { font-size: 2.5rem; }
+            .weather-overlay { margin-bottom: 100px; padding: 15px 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="scene-container">
+        <!-- 
+           IMPORTANT: Replace 'jeonju-bg.png' with your actual image filename 
+           if it is different. Ensure the image is in the same folder.
+        -->
+        <img src="jeonju-bg.png" alt="Jeonju Scene" class="background-image" onerror="this.style.display='none'; document.body.style.backgroundColor='#b4c5d4';">
+
+        <div class="weather-overlay">
+            <h1 id="city-name">JEONJU</h1>
+            
+            <div id="weather-icon-container">
+                <i class="fas fa-circle-notch fa-spin weather-icon"></i>
+            </div>
+            
+            <div class="date-display" id="date-text">Loading Date...</div>
+            <div class="temp-display" id="temp-text">--°C</div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration for Jeonju, South Korea
+        const LAT = 35.8242;
+        const LON = 127.1480;
+        
+        // Using Open-Meteo API (Free, no key required)
+        const API_URL = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current_weather=true&timezone=auto`;
+
+        // Function to format the date like "DEC 4, 2025"
+        function updateDate() {
+            const now = new Date();
+            const options = { year: 'numeric', month: 'short', day: 'numeric' };
+            document.getElementById('date-text').innerText = now.toLocaleDateString('en-US', options).toUpperCase();
+        }
+
+        // Function to map API weather codes to FontAwesome icons
+        function getWeatherIcon(code) {
+            // WMO Weather interpretation codes (WW)
+            // 0: Clear sky
+            if (code === 0) return '<i class="fas fa-sun weather-icon" style="color: #f39c12;"></i>';
+            // 1, 2, 3: Mainly clear, partly cloudy, and overcast
+            if (code >= 1 && code <= 3) return '<i class="fas fa-cloud-sun weather-icon" style="color: #95a5a6;"></i>';
+            // 45, 48: Fog
+            if (code === 45 || code === 48) return '<i class="fas fa-smog weather-icon" style="color: #bdc3c7;"></i>';
+            // 51-67: Drizzle / Rain
+            if (code >= 51 && code <= 67) return '<i class="fas fa-cloud-rain weather-icon" style="color: #3498db;"></i>';
+            // 71-77: Snow
+            if (code >= 71 && code <= 77) return '<i class="fas fa-snowflake weather-icon" style="color: #ecf0f1;"></i>';
+            // 80-82: Rain showers
+            if (code >= 80 && code <= 82) return '<i class="fas fa-cloud-showers-heavy weather-icon" style="color: #2980b9;"></i>';
+            // 95-99: Thunderstorm
+            if (code >= 95 && code <= 99) return '<i class="fas fa-bolt weather-icon" style="color: #f1c40f;"></i>';
+            
+            // Default
+            return '<i class="fas fa-cloud weather-icon"></i>';
+        }
+
+        async function fetchWeather() {
+            try {
+                const response = await fetch(API_URL);
+                const data = await response.json();
+                
+                const current = data.current_weather;
+                const tempC = Math.round(current.temperature);
+                const tempF = Math.round((tempC * 9/5) + 32);
+                
+                // Update text
+                document.getElementById('temp-text').innerText = `${tempC}°C / ${tempF}°F`;
+                
+                // Update icon
+                const iconHtml = getWeatherIcon(current.weathercode);
+                document.getElementById('weather-icon-container').innerHTML = iconHtml;
+
+            } catch (error) {
+                console.error("Error fetching weather:", error);
+                document.getElementById('temp-text').innerText = "Offline";
+            }
+        }
+
+        // Run on load
+        updateDate();
+        fetchWeather();
+
+        // Refresh every 10 minutes
+        setInterval(fetchWeather, 600000);
+    </script>
+</body>
+</html>
